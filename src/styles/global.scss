@@ -4,7 +4,7 @@
 @font-face {
   font-family: 'New Spirit Condensed';
   src: local('New Spirit Light Condensed'),
-       url('/fonts/NewSpirit-LightCondensed.woff2') format('woff2');
+    url('/fonts/NewSpirit-LightCondensed.woff2') format('woff2');
   font-weight: 300;
   font-style: normal;
   font-display: swap;
@@ -14,8 +14,8 @@
 @font-face {
   font-family: 'New Spirit Condensed';
   src: local('New Spirit Condensed'),
-       local('New Spirit Regular Condensed'),
-       url('/fonts/NewSpirit-RegularCondensed.woff2') format('woff2');
+    local('New Spirit Regular Condensed'),
+    url('/fonts/NewSpirit-RegularCondensed.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -25,7 +25,7 @@
 @font-face {
   font-family: 'New Spirit Condensed';
   src: local('New Spirit Medium Condensed'),
-       url('/fonts/NewSpirit-MediumCondensed.woff2') format('woff2');
+    url('/fonts/NewSpirit-MediumCondensed.woff2') format('woff2');
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -35,7 +35,7 @@
 @font-face {
   font-family: 'New Spirit Condensed';
   src: local('New Spirit SemiBold Condensed'),
-       url('/fonts/NewSpirit-SemiBoldCondensed.woff2') format('woff2');
+    url('/fonts/NewSpirit-SemiBoldCondensed.woff2') format('woff2');
   font-weight: 600;
   font-style: normal;
   font-display: swap;
@@ -45,7 +45,7 @@
 @font-face {
   font-family: 'New Spirit Condensed';
   src: local('New Spirit Bold Condensed'),
-       url('/fonts/NewSpirit-BoldCondensed.woff2') format('woff2');
+    url('/fonts/NewSpirit-BoldCondensed.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -55,7 +55,7 @@
 @font-face {
   font-family: 'ABC Social';
   src: local('ABC Sans Light'),
-       url('/fonts/ABCSans-Light.woff2') format('woff2');
+    url('/fonts/ABCSans-Light.woff2') format('woff2');
   font-weight: 300;
   font-style: normal;
   font-display: swap;
@@ -65,8 +65,8 @@
 @font-face {
   font-family: 'ABC Social';
   src: local('ABC Sans'),
-       local('ABCSans'),
-       url('/fonts/ABCSans.woff2') format('woff2');
+    local('ABCSans'),
+    url('/fonts/ABCSans.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -76,7 +76,7 @@
 @font-face {
   font-family: 'ABC Social';
   src: local('ABC Sans Regular Italic'),
-       url('/fonts/ABCSansRegularItalic.woff2') format('woff2');
+    url('/fonts/ABCSansRegularItalic.woff2') format('woff2');
   font-weight: 400;
   font-style: italic;
   font-display: swap;
@@ -86,7 +86,7 @@
 @font-face {
   font-family: 'ABC Social';
   src: local('ABC Sans Bold'),
-       url('/fonts/ABCSans-Bold.woff2') format('woff2');
+    url('/fonts/ABCSans-Bold.woff2') format('woff2');
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -96,7 +96,7 @@
 @font-face {
   font-family: 'ABC Social';
   src: local('ABC Sans Black'),
-       url('/fonts/ABCSans-Black.woff2') format('woff2');
+    url('/fonts/ABCSans-Black.woff2') format('woff2');
   font-weight: 900;
   font-style: normal;
   font-display: swap;
@@ -279,23 +279,14 @@ $h-dark: #0C0C0C;
       pointer-events: none;
     }
 
-    &::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      opacity: 0.025;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-      background-size: 128px 128px;
-      pointer-events: none;
-      z-index: 1;
-    }
   }
 
   &__header {
-    position: fixed;
+    position: absolute;
     top: 0px;
+    left: 0;
     width: 100%;
-    z-index: 9999;
+    z-index: 50;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -557,7 +548,7 @@ $h-dark: #0C0C0C;
 }
 
 .fs_logo_center_wrap {
-  position: fixed;
+  position: absolute;
   top: calc(50% - 80px);
   left: calc(50% - 80px);
   width: 160px;
@@ -960,16 +951,6 @@ $h-dark: #0C0C0C;
   pointer-events: none;
 }
 
-// Subtle film-grain texture overlay
-.fs_void_grain {
-  position: absolute;
-  inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-size: 180px;
-  opacity: 0.5;
-  pointer-events: none;
-}
 
 // â”€â”€ Proof text â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 .fs_proof_text {
@@ -1120,7 +1101,7 @@ $pw-ease-smth: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   letter-spacing: -0.01em;
   text-align: center;
   margin: 0 auto 56px auto;
-  max-width: 22ch;
+  max-width: 30ch;
   // Flesh-orange gradient: peach → amber → accent → burnt sienna
   background: linear-gradient(120deg,
       #F4D0A8 0%,
@@ -1133,8 +1114,6 @@ $pw-ease-smth: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   background-clip: text;
   will-change: opacity, transform;
 }
-
-// â”€â”€ Grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 .pw_grid {
   display: grid;
@@ -2663,11 +2642,13 @@ $ar-sans: $font-desc;
 }
 
 @keyframes fs-pulse {
+
   0%,
   100% {
     transform: scale(1);
     opacity: 1;
   }
+
   50% {
     transform: scale(1.06);
     opacity: 0.75;
@@ -2675,20 +2656,24 @@ $ar-sans: $font-desc;
 }
 
 @keyframes fs-float {
+
   0%,
   100% {
     transform: translateY(0);
   }
+
   50% {
     transform: translateY(-18px);
   }
 }
 
 @keyframes fs-icon-glow {
+
   0%,
   100% {
     filter: drop-shadow(0 0 12px rgba(249, 193, 118, 0.15));
   }
+
   50% {
     filter: drop-shadow(0 0 28px rgba(249, 193, 118, 0.35));
   }
@@ -2720,17 +2705,6 @@ $ar-sans: $font-desc;
   align-items: center;
   overflow: hidden;
 
-  // Subtle noise texture overlay
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    opacity: 0.022;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    background-size: 128px 128px;
-    pointer-events: none;
-    z-index: 0;
-  }
 
   // Radial ambient glow
   &::after {

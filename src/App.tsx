@@ -8,11 +8,13 @@ import AboutSection from './components/AboutSection/AboutSection';
 import Testimonials from './components/Testimonials/Testimonials';
 import Contact from './components/Contact/Contact';
 import SmoothScroll from './components/SmoothScroll';
+import FloatingNav from './components/Navigation/FloatingNav';
 
 function App() {
   return (
     <>
       <SmoothScroll>
+        <FloatingNav />
         <main className="fs_main_app_wrapper">
           <div className="app-content">
             <Hero />

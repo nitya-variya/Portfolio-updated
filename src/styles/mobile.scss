@@ -107,17 +107,6 @@ body {
     display: flex;
   }
 
-  // Header gains subtle bg on scroll for readability
-  .hero__header {
-    transition: background 0.3s ease, backdrop-filter 0.3s ease, border-color 0.3s ease;
-  }
-
-  .hero__header.is-scrolled {
-    background: rgba(8, 8, 8, 0.88) !important;
-    backdrop-filter: blur(12px) !important;
-    -webkit-backdrop-filter: blur(12px) !important;
-    border-bottom-color: rgba(255, 255, 255, 0.06) !important;
-  }
 
   // ── Hero ──────────────────────────────────────────────────────────────────
   .hero {

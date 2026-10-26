@@ -140,6 +140,10 @@ export default function Hero() {
           scale: flipScale,
           duration: 0.95,
           ease: "power3.inOut",
+          onComplete: () => {
+            gsap.set(".hero__static-logo", { opacity: 1 });
+            gsap.set(logoWrap, { display: "none" });
+          },
         });
 
         gsap.to(loaderBg, {
@@ -228,22 +232,20 @@ export default function Hero() {
     };
   }, [nameRef]);
 
-  // ── Header scroll background for mobile ───────────────────────
-  useEffect(() => {
-    const header = headerRef.current;
-    if (!header) return;
-
-    const handleScroll = () => {
-      if (window.scrollY > 60) {
-        header.classList.add('is-scrolled');
+  // ── Smooth nav scroll handler ────────────────────────────────
+  const handleNavClick = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+      e.preventDefault();
+      const target = document.querySelector(href);
+      if (!target) return;
+      if (lenis) {
+        lenis.scrollTo(target as HTMLElement, { offset: -35, duration: 1.2 });
       } else {
-        header.classList.remove('is-scrolled');
+        target.scrollIntoView({ behavior: "smooth" });
       }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [headerRef]);
+    },
+    [lenis]
+  );
 
   return (
     <section
@@ -306,7 +308,10 @@ export default function Hero() {
           <a
             key={link.label}
             href={link.href}
-            onClick={closeMobileMenu}
+            onClick={(e) => {
+              closeMobileMenu();
+              handleNavClick(e, link.href);
+            }}
           >
             {link.label}
           </a>
@@ -344,15 +349,38 @@ export default function Hero() {
 
         <nav className="hero__nav" aria-label="Primary navigation">
           {NAV_LEFT.map((link) => (
-            <a key={link.label} href={link.href} className="hero__nav-link">
+            <a
+              key={link.label}
+              href={link.href}
+              className="hero__nav-link"
+              onClick={(e) => handleNavClick(e, link.href)}
+            >
               {link.label}
             </a>
           ))}
 
-          <div className="hero__nav-logo" ref={logoSpacerRef} aria-hidden="true" />
+          <div className="hero__nav-logo" ref={logoSpacerRef} aria-hidden="true">
+            <svg
+              viewBox="0 0 100 100"
+              xmlns="http://www.w3.org/2000/svg"
+              className="fs_actual_logo hero__static-logo"
+              aria-label="Nitya Variya logo"
+              style={{ opacity: 0, width: "100%", height: "100%", display: "block" }}
+            >
+              <path fill="#fff" d="M29.8572 71.4001H17.9277L29.5316 28.6001H41.4677L29.8572 71.4001Z" />
+              <path fill="#fff" d="M52.1668 28.6001H41.4668V71.4001H52.1668V28.6001Z" />
+              <path fill="#fff" d="M64.0976 71.4001H52.168L63.7786 28.6001H75.708L64.0976 71.4001Z" />
+              <path fill="#C96121" d="M82.0723 64.98L82.063 71.3035H82.0723L75.6523 71.4V64.98H82.0723Z" />
+            </svg>
+          </div>
 
           {NAV_RIGHT.map((link) => (
-            <a key={link.label} href={link.href} className="hero__nav-link">
+            <a
+              key={link.label}
+              href={link.href}
+              className="hero__nav-link"
+              onClick={(e) => handleNavClick(e, link.href)}
+            >
               {link.label}
             </a>
           ))}
