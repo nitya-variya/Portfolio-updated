@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react
 import gsap from "gsap";
 import { useLenis } from "lenis/react";
 import { useHeroAnimation } from "../../hooks/useHeroAnimation";
-import video from "./Hero_video.mp4";
+import HeroCanvas from "./HeroCanvas";
 
 // ── Data ───────────────────────────────────────────────────────
 const NAV_LEFT = [
@@ -20,8 +20,6 @@ const SOCIAL = [
   { label: "In", href: "https://www.linkedin.com/in/nitya-web-designer/" },
 ];
 
-const VIDEO_SRC = video;
-
 // Preloader logo display size (px).
 // Centering CSS uses half this value (80px = 160 / 2).
 const PRELOADER_LOGO_SIZE = 160;
@@ -30,6 +28,7 @@ const PRELOADER_LOGO_SIZE = 160;
 export default function Hero() {
   const {
     heroRef,
+    apertureRef,
     videoRef,
     headerRef,
     subtitleRef,
@@ -40,8 +39,15 @@ export default function Hero() {
 
   // ── Preloader overlay refs ─────────────────────────────────────
   const loaderBgRef = useRef<HTMLDivElement>(null);
-  const counterValRef = useRef<HTMLSpanElement>(null);
-  const counterWrapRef = useRef<HTMLDivElement>(null);
+  const loaderGlowRef = useRef<HTMLDivElement>(null);
+  const sceneReadyRef = useRef(false);
+  const sceneReadyResolveRef = useRef<(() => void) | null>(null);
+
+  const handleSceneReady = useCallback(() => {
+    sceneReadyRef.current = true;
+    sceneReadyResolveRef.current?.();
+    sceneReadyResolveRef.current = null;
+  }, []);
 
   // Logo refs
   // logoWrapRef    → centered animated SVG in fs_loader_bg (becomes the header logo)
@@ -49,14 +55,24 @@ export default function Hero() {
   const logoWrapRef = useRef<HTMLDivElement>(null);
   const logoSpacerRef = useRef<HTMLDivElement>(null);
 
-  // SVG inner element refs
-  const leftRectRef = useRef<SVGRectElement>(null);
-  const middleRectRef = useRef<SVGRectElement>(null);
-  const rightRectRef = useRef<SVGRectElement>(null);
-  const squareRef = useRef<SVGPathElement>(null);
+  // Stacked GPU-composited monogram layers (15.17deg angled clip wrappers + ghost frame)
+  const ghostPartRef = useRef<SVGSVGElement>(null);
+  const leftClipRef = useRef<HTMLDivElement>(null);
+  const middleClipRef = useRef<HTMLDivElement>(null);
+  const rightClipRef = useRef<HTMLDivElement>(null);
+  const squarePartRef = useRef<SVGSVGElement>(null);
 
-  // Get lenis instance for scroll locking
+  // Get lenis instance for scroll locking without re-triggering preloader on hydration
   const lenis = useLenis();
+  const lenisRef = useRef(lenis);
+  const isLoadingRef = useRef(true);
+
+  useEffect(() => {
+    lenisRef.current = lenis;
+    if (lenis && isLoadingRef.current) {
+      lenis.stop();
+    }
+  }, [lenis]);
 
   // ── Mobile nav menu ────────────────────────────────────────────
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -81,119 +97,264 @@ export default function Hero() {
     document.body.style.overflow = "";
   }, [lenis]);
 
-  // ── GSAP SVG-Logo-Reveal + FLIP Preloader ─────────────────────
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeMobileMenu();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen, closeMobileMenu]);
+
+  // ── GSAP Precision Monogram + Optical Aperture Preloader ───────
   useLayoutEffect(() => {
     const loaderBg = loaderBgRef.current;
-    const counterVal = counterValRef.current;
-    const counterWrap = counterWrapRef.current;
-    const logoWrap = logoWrapRef.current;   // animated SVG — flies to header & stays
+    const loaderGlow = loaderGlowRef.current;
+    const logoWrap = logoWrapRef.current;
     const logoSpacer = logoSpacerRef.current;
-    const leftRect = leftRectRef.current;
-    const middleRect = middleRectRef.current;
-    const rightRect = rightRectRef.current;
-    const square = squareRef.current;
+    const ghostPart = ghostPartRef.current;
+    const leftClip = leftClipRef.current;
+    const middleClip = middleClipRef.current;
+    const rightClip = rightClipRef.current;
+    const squarePart = squarePartRef.current;
 
     if (
-      !loaderBg || !counterVal || !counterWrap || !logoWrap || !logoSpacer ||
-      !leftRect || !middleRect || !rightRect || !square
+      !loaderBg || !loaderGlow || !logoWrap || !logoSpacer ||
+      !ghostPart || !leftClip || !middleClip || !rightClip || !squarePart
     ) return;
 
-    // ── 0. Put header in its final layout position ─────────────────
+    let cancelled = false;
+    isLoadingRef.current = true;
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
     // Lock scrolling while the preloader is active (native + lenis)
     document.body.style.overflow = "hidden";
-    lenis?.stop();
+    lenisRef.current?.stop();
 
     if (headerRef.current) {
       gsap.set(headerRef.current, { autoAlpha: 1, y: 0 });
     }
-    gsap.set([".hero__nav-link", ".hero__wordmark", ".hero__social-link", ".hero__social:not(.mobile-menu-btn)"], { opacity: 0 });
+    gsap.set(
+      [".hero__nav-link", ".hero__wordmark", ".hero__social-link", ".hero__social:not(.mobile-menu-btn)"],
+      { opacity: 0 }
+    );
 
-    // ── 1. Measure the FLIP destination ────────────────────────────
-    const spacerRect = logoSpacer.getBoundingClientRect();
-    const targetCX = spacerRect.left + spacerRect.width / 2;
-    const targetCY = spacerRect.top + spacerRect.height / 2;
-    const flipX = targetCX - window.innerWidth / 2;
-    const flipY = targetCY - window.innerHeight / 2;
-    const flipScale = spacerRect.width / PRELOADER_LOGO_SIZE;
+    const headlineTexts = heroRef.current?.querySelectorAll(".hero__headline-text");
+    if (headlineTexts?.length) {
+      gsap.set(headlineTexts, { yPercent: 105, opacity: 0 });
+    }
+    if (subtitleRef.current) {
+      gsap.set(subtitleRef.current, { y: 14, opacity: 0 });
+      const dashes = subtitleRef.current.querySelectorAll(".hero__designation-dash");
+      if (dashes.length) {
+        gsap.set(dashes, { scaleX: 0 });
+      }
+    }
 
-    // ── 2. Init SVG mask rects to zero state ───────────────────────
-    gsap.set(leftRect, { attr: { y: 71.4, height: 0 } });
-    gsap.set(middleRect, { attr: { y: 28.6, height: 0 } });
-    gsap.set(rightRect, { attr: { y: 71.4, height: 0 } });
-    gsap.set(square, { opacity: 0, scale: 0.6, transformOrigin: "center center" });
-    gsap.set(logoWrap, { x: 0, y: 0, scale: 1, transformOrigin: "center center" });
+    const waitForReadiness = (timeoutMs: number) => {
+      const fontsReady = document.fonts?.ready ?? Promise.resolve();
+      const sceneReady = sceneReadyRef.current
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            sceneReadyResolveRef.current = resolve;
+          });
+      const cap = new Promise<void>((resolve) => window.setTimeout(resolve, timeoutMs));
+      return Promise.race([Promise.all([fontsReady, sceneReady]).then(() => undefined), cap]);
+    };
 
-    // ── 3. Timing constants ────────────────────────────────────────
-    const REVEAL = 0.32;
-    const SQUARE = 0.22;
-    const TOTAL = REVEAL * 3 + SQUARE;
+    const readinessPromise = waitForReadiness(prefersReducedMotion ? 400 : 900);
+    let exitTl: gsap.core.Timeline | null = null;
 
-    // ── 4. Build master timeline ───────────────────────────────────
-    const tl = gsap.timeline({
-      onComplete: () => {
-        // ── FLIP / RELEASE ─────────────────────────────────────────
-        gsap.to(counterWrap, { opacity: 0, duration: 0.3, ease: "power2.out" });
+    const unlockScroll = () => {
+      isLoadingRef.current = false;
+      document.body.style.overflow = "";
+      lenisRef.current?.start();
+    };
 
-        gsap.to(logoWrap, {
-          x: flipX,
-          y: flipY,
-          scale: flipScale,
-          duration: 0.95,
-          ease: "power3.inOut",
-          onComplete: () => {
-            gsap.set(".hero__static-logo", { opacity: 1 });
-            gsap.set(logoWrap, { display: "none" });
-          },
-        });
+    const runExit = () => {
+      if (cancelled) return;
 
-        gsap.to(loaderBg, {
-          opacity: 0,
-          duration: 0.7,
-          ease: "power2.inOut",
+      if (prefersReducedMotion) {
+        exitTl = gsap.timeline({
           onComplete: () => {
             loaderBg.style.display = "none";
-            document.body.style.overflow = "";
-            lenis?.start();
-            triggerHeroReveal();
+            gsap.set(logoWrap, { display: "none" });
+            unlockScroll();
           },
         });
+        gsap.set(".hero__static-logo", { opacity: 1 });
+        exitTl
+          .to([loaderBg, logoWrap], {
+            opacity: 0,
+            duration: 0.2,
+            ease: "power2.out",
+            onStart: () => {
+              loaderBg.style.pointerEvents = "none";
+              triggerHeroReveal(true);
+            },
+          })
+          .to(
+            [".hero__wordmark", ".hero__nav-link", ".hero__social-link", ".hero__social:not(.mobile-menu-btn)"],
+            { opacity: 1, pointerEvents: "auto", duration: 0.2, ease: "power2.out" },
+            0
+          );
+        return;
+      }
 
-        gsap.to([".hero__nav-link", ".hero__wordmark", ".hero__social-link", ".hero__social:not(.mobile-menu-btn)"], {
+      // Measure FLIP destination right before exit so resize during load stays exact
+      const spacerRect = logoSpacer.getBoundingClientRect();
+      const targetCX = spacerRect.left + spacerRect.width / 2;
+      const targetCY = spacerRect.top + spacerRect.height / 2;
+      const flipX = targetCX - window.innerWidth / 2;
+      const flipY = targetCY - window.innerHeight / 2;
+      const logoRect = logoWrap.getBoundingClientRect();
+      const flipScale = spacerRect.width / (logoRect.width || PRELOADER_LOGO_SIZE);
+
+      exitTl = gsap.timeline();
+
+      // 1. Subtle micro-anticipation breath before launch
+      exitTl.to(logoWrap, {
+        scale: 1.035,
+        duration: 0.14,
+        ease: "power2.out",
+      }, 0);
+
+      // 2. Fade matte and immediately trigger the 3:4 -> fullscreen optical aperture
+      exitTl.to(loaderBg, {
+        opacity: 0,
+        duration: 0.38,
+        ease: "power3.inOut",
+        onStart: () => {
+          loaderBg.style.pointerEvents = "none";
+          triggerHeroReveal(false);
+        },
+        onComplete: () => {
+          loaderBg.style.display = "none";
+        },
+      }, 0.08);
+
+      // 3. Synchronized FLIP handoff of the NV monogram into header slot
+      exitTl.to(logoWrap, {
+        x: flipX,
+        y: flipY,
+        scale: flipScale,
+        duration: 0.92,
+        ease: "power3.inOut",
+        force3D: true,
+        onComplete: () => {
+          gsap.set(".hero__static-logo", { opacity: 1 });
+          gsap.set(logoWrap, { display: "none" });
+        },
+      }, 0.1);
+
+      // 4. Stagger header nav items (tight 40ms cadence)
+      exitTl.to(
+        [".hero__wordmark", ".hero__nav-link", ".hero__social-link", ".hero__social:not(.mobile-menu-btn)"],
+        {
           opacity: 1,
           pointerEvents: "auto",
-          duration: 0.6,
-          stagger: 0.06,
-          delay: 0.35,
-          ease: "power2.out",
+          duration: 0.55,
+          stagger: 0.04,
+          ease: "power3.out",
+        },
+        0.38
+      );
+
+      // 5. Release scroll lock once aperture is actively opening
+      exitTl.call(unlockScroll, [], 0.48);
+    };
+
+    if (prefersReducedMotion) {
+      gsap.set(ghostPart, { opacity: 0 });
+      gsap.set(leftClip, { clipPath: "inset(30% 0% 20% 0%)" });
+      gsap.set(middleClip, { clipPath: "inset(27% 0% 27% 0%)" });
+      gsap.set(rightClip, { clipPath: "inset(22% 0% 29% 0%)" });
+      gsap.set(squarePart, { opacity: 1, scale: 1 });
+      gsap.set(loaderGlow, { opacity: 0.8 });
+      gsap.set(logoWrap, { x: 0, y: 0, scale: 1 });
+      readinessPromise.then(runExit);
+      return () => {
+        cancelled = true;
+        exitTl?.kill();
+        unlockScroll();
+      };
+    }
+
+    // ── Init angled 15.17deg GPU-composited monogram layers ────────
+    gsap.set(ghostPart, { opacity: 0 });
+    gsap.set(loaderGlow, { opacity: 0 });
+    gsap.set(leftClip, { clipPath: "inset(80% 0% 20% 0%)" });
+    gsap.set(middleClip, { clipPath: "inset(27% 0% 73% 0%)" });
+    gsap.set(rightClip, { clipPath: "inset(71% 0% 29% 0%)" });
+    gsap.set(squarePart, { opacity: 0, scale: 0.88, transformOrigin: "79% 68%", force3D: true });
+    gsap.set(logoWrap, { x: 0, y: 0, scale: 1, transformOrigin: "center center", force3D: true });
+
+    const INITIAL_DELAY = 0.25;
+    const STROKE_DUR = 0.42;
+    const STEP_GAP = 0.32;
+    const SQUARE_DUR = 0.34;
+
+    const tl = gsap.timeline({
+      defaults: { ease: "power3.inOut" },
+      onComplete: () => {
+        readinessPromise.then(() => {
+          if (!cancelled) runExit();
         });
       },
     });
 
-    // ── Counter ────────────────────────────────────────────────────
-    const counter = { val: 0 };
-    tl.to(counter, {
-      val: 100,
-      duration: TOTAL,
-      ease: "power1.inOut",
-      onUpdate: () => {
-        counterVal.textContent = String(Math.round(counter.val));
-      },
-    }, 0);
+    // 0. Draft subtle architectural ghost blueprint during lead-in
+    tl.to(ghostPart, { opacity: 1, duration: INITIAL_DELAY, ease: "power2.out" }, 0);
 
-    // ── Reveal Animations ──────────────────────────────────────────
-    tl.fromTo(leftRect, { attr: { y: 71.4, height: 0 } }, { attr: { y: 28.6, height: 42.8 }, duration: REVEAL, ease: "power4.out" }, 0);
-    tl.fromTo(middleRect, { attr: { height: 0 } }, { attr: { height: 42.8 }, duration: REVEAL, ease: "power4.out" }, REVEAL);
-    tl.fromTo(rightRect, { attr: { y: 71.4, height: 0 } }, { attr: { y: 28.6, height: 42.8 }, duration: REVEAL, ease: "power4.out" }, REVEAL * 2);
+    // 1. Left diagonal: 15.17deg perpendicular sweep bottom -> top
+    tl.fromTo(
+      leftClip,
+      { clipPath: "inset(80% 0% 20% 0%)" },
+      { clipPath: "inset(30% 0% 20% 0%)", duration: STROKE_DUR, ease: "power3.inOut" },
+      INITIAL_DELAY
+    );
 
-    tl.to(square, { opacity: 1, scale: 1.15, duration: SQUARE * 0.7, ease: "cubic-bezier(0.22,1,0.36,1)" }, REVEAL * 3);
-    tl.to(square, { scale: 1, duration: SQUARE * 0.3, ease: "power2.out" }, REVEAL * 3 + SQUARE * 0.7);
+    // 2. Middle vertical: top -> bottom
+    tl.fromTo(
+      middleClip,
+      { clipPath: "inset(27% 0% 73% 0%)" },
+      { clipPath: "inset(27% 0% 27% 0%)", duration: STROKE_DUR, ease: "power3.inOut" },
+      INITIAL_DELAY + STEP_GAP
+    );
+
+    // 3. Right diagonal: 15.17deg perpendicular sweep bottom -> top
+    tl.fromTo(
+      rightClip,
+      { clipPath: "inset(71% 0% 29% 0%)" },
+      { clipPath: "inset(22% 0% 29% 0%)", duration: STROKE_DUR, ease: "power3.inOut" },
+      INITIAL_DELAY + STEP_GAP * 2
+    );
+
+    // 4. Accent square settles + ember glow ignites + ghost blueprint dissolves
+    const squareAt = INITIAL_DELAY + STEP_GAP * 3;
+    tl.to(
+      squarePart,
+      { opacity: 1, scale: 1, duration: SQUARE_DUR, ease: "power3.inOut" },
+      squareAt
+    );
+    tl.to(
+      loaderGlow,
+      { opacity: 1, duration: 0.4, ease: "power3.out" },
+      squareAt
+    );
+    tl.to(
+      ghostPart,
+      { opacity: 0, duration: 0.24, ease: "power2.out" },
+      squareAt + 0.08
+    );
 
     return () => {
+      cancelled = true;
       tl.kill();
-      document.body.style.overflow = "";
-      lenis?.start();
+      exitTl?.kill();
+      unlockScroll();
     };
-  }, [lenis]); // Re-run if lenis instance becomes available
+  }, [headerRef, heroRef, subtitleRef, triggerHeroReveal]);
 
   // ── Mouse-parallax light on hero name ─────────────────────────
   useEffect(() => {
@@ -256,44 +417,59 @@ export default function Hero() {
     >
       {/* ── PRELOADER ─────────────────────────────────────────────── */}
       <div className="fs_loader_bg" ref={loaderBgRef}>
-        {/* Invisible spacer matching the logo size so the CSS flex gap pushes the counter down perfectly */}
-        <div style={{ height: "160px", flexShrink: 0 }} aria-hidden="true" />
-        <div className="fs_loader_counter" ref={counterWrapRef}>
-          <span className="fs_count_val" ref={counterValRef}>0</span>
-          <span className="fs_count_sym">%</span>
-        </div>
+        <div className="fs_loader_glow" ref={loaderGlowRef} aria-hidden="true" />
       </div>
 
       <div className="fs_logo_center_wrap" ref={logoWrapRef}>
-        <svg
-          viewBox="0 0 100 100"
-          xmlns="http://www.w3.org/2000/svg"
-          className="fs_actual_logo"
-          aria-label="Nitya Variya logo"
-        >
-          <defs>
-            <mask id="nv-leftMask">
-              <rect ref={leftRectRef} x="17.9" y="71.4" width="24" height="0" fill="#fff" />
-            </mask>
-            <mask id="nv-middleMask">
-              <rect ref={middleRectRef} x="41.46" y="28.6" width="11" height="0" fill="#fff" />
-            </mask>
-            <mask id="nv-rightMask">
-              <rect ref={rightRectRef} x="52.16" y="71.4" width="24" height="0" fill="#fff" />
-            </mask>
-          </defs>
+        <div className="fs_actual_logo" role="img" aria-label="Nitya Variya logo">
+          {/* Ghost blueprint wireframe */}
+          <svg
+            ref={ghostPartRef}
+            viewBox="0 0 100 100"
+            xmlns="http://www.w3.org/2000/svg"
+            className="fs_logo_part"
+            aria-hidden="true"
+          >
+            <g fill="none" stroke="rgba(245, 241, 232, 0.14)" strokeWidth="0.75">
+              <path d="M29.8572 71.4001H17.9277L29.5316 28.6001H41.4677L29.8572 71.4001Z" />
+              <path d="M52.1668 28.6001H41.4668V71.4001H52.1668V28.6001Z" />
+              <path d="M64.0976 71.4001H52.168L63.7786 28.6001H75.708L64.0976 71.4001Z" />
+              <path stroke="rgba(201, 97, 33, 0.25)" d="M82.0723 64.98L82.063 71.3035H82.0723L75.6523 71.4V64.98H82.0723Z" />
+            </g>
+          </svg>
 
-          <path mask="url(#nv-leftMask)" fill="#fff" d="M29.8572 71.4001H17.9277L29.5316 28.6001H41.4677L29.8572 71.4001Z" />
-          <path mask="url(#nv-middleMask)" fill="#fff" d="M52.1668 28.6001H41.4668V71.4001H52.1668V28.6001Z" />
-          <path mask="url(#nv-rightMask)" fill="#fff" d="M64.0976 71.4001H52.168L63.7786 28.6001H75.708L64.0976 71.4001Z" />
+          {/* Line 1: 15.17deg angle-matched clip */}
+          <div ref={leftClipRef} className="fs_logo_clip fs_logo_clip--angled">
+            <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" className="fs_logo_part" aria-hidden="true">
+              <path fill="#fff" d="M29.8572 71.4001H17.9277L29.5316 28.6001H41.4677L29.8572 71.4001Z" />
+            </svg>
+          </div>
 
-          <path
-            ref={squareRef}
-            fill="#C96121"
-            opacity="0"
-            d="M82.0723 64.98L82.063 71.3035H82.0723L75.6523 71.4V64.98H82.0723Z"
-          />
-        </svg>
+          {/* Line 2: 0deg vertical clip */}
+          <div ref={middleClipRef} className="fs_logo_clip">
+            <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" className="fs_logo_part" aria-hidden="true">
+              <path fill="#fff" d="M52.1668 28.6001H41.4668V71.4001H52.1668V28.6001Z" />
+            </svg>
+          </div>
+
+          {/* Line 3: 15.17deg angle-matched clip */}
+          <div ref={rightClipRef} className="fs_logo_clip fs_logo_clip--angled">
+            <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" className="fs_logo_part" aria-hidden="true">
+              <path fill="#fff" d="M64.0976 71.4001H52.168L63.7786 28.6001H75.708L64.0976 71.4001Z" />
+            </svg>
+          </div>
+
+          {/* Accent square */}
+          <svg
+            ref={squarePartRef}
+            viewBox="0 0 100 100"
+            xmlns="http://www.w3.org/2000/svg"
+            className="fs_logo_part"
+            aria-hidden="true"
+          >
+            <path fill="#C96121" d="M82.0723 64.98L82.063 71.3035H82.0723L75.6523 71.4V64.98H82.0723Z" />
+          </svg>
+        </div>
       </div>
 
       {/* ── Mobile Nav Overlay ─────────────────────────────────── */}
@@ -328,23 +504,18 @@ export default function Hero() {
         ))}
       </div>
 
-      {/* ── Background Video ──────────────────────────────────── */}
-      <div ref={videoRef} className="hero__video-container">
-        <video
-          className="hero__video"
-          autoPlay muted loop playsInline
-          preload="metadata"
-          aria-hidden="true"
-        >
-          <source src={VIDEO_SRC} type="video/mp4" />
-        </video>
+      {/* ── Optical Aperture Stage (2.5D WebGL Scene + Overlay) ─ */}
+      <div ref={apertureRef} className="hero__aperture">
+        <div ref={videoRef} className="hero__video-container">
+          <HeroCanvas onReady={handleSceneReady} />
+        </div>
+
+        {/* ── Cinematic Overlay ─────────────────────────────────── */}
+        <div className="hero__overlay" aria-hidden="true" />
       </div>
 
-      {/* ── Cinematic Overlay ─────────────────────────────────── */}
-      <div className="hero__overlay" aria-hidden="true" />
-
       {/* ── Top Header ────────────────────────────────────────── */}
-      <header ref={headerRef} className="hero__header">
+      <header ref={headerRef} className={`hero__header${mobileMenuOpen ? " is-menu-open" : ""}`}>
         <span className="hero__wordmark">Nitya Variya</span>
 
         <nav className="hero__nav" aria-label="Primary navigation">
@@ -415,8 +586,12 @@ export default function Hero() {
           <h1 ref={nameRef} className="hero__name hero-name">
             <span ref={floatRef} className="hero-name__float">
               <span className="hero__headline">
-                <span className="hero__headline-line">Exploring New</span>
-                <span className="hero__headline-line">Realms Through Code</span>
+                <span className="hero__headline-line">
+                  <span className="hero__headline-text">Exploring New</span>
+                </span>
+                <span className="hero__headline-line">
+                  <span className="hero__headline-text">Realms Through Code</span>
+                </span>
               </span>
             </span>
           </h1>
